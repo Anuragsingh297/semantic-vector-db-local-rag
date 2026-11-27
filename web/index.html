@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semantic Vector DB & Local RAG</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    h1 { color: #38bdf8; margin-bottom: 4px; }
+    .subtitle { color: #94a3b8; margin-bottom: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 18px; }
+    h2 { font-size: 1.05rem; color: #f8fafc; margin-top: 0; }
+    input, textarea, select, button { width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f1f5f9; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; max-height: 220px; }
+    canvas { width: 100%; height: 260px; background: #020617; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Semantic Vector Database & Local RAG</h1>
+    <div class="subtitle">C++17 Core (HNSW, KD-Tree, Brute Force) • REST API • PCA Explorer • Ollama RAG</div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Vector Insertion / Document Indexing</h2>
+        <input id="docId" placeholder="Document ID (e.g., doc_01)" />
+        <textarea id="docText" rows="3" placeholder="Paste text to embed via Ollama and index..."></textarea>
+        <button onclick="indexDoc()">Index Document</button>
+        <pre id="insertOut">Ready.</pre>
+      </div>
+
+      <div class="card">
+        <h2>2. Semantic Search & Index Benchmarking</h2>
+        <input id="queryText" placeholder="Enter semantic search query..." />
+        <select id="indexType">
+          <option value="hnsw">HNSW (Approximate Graph)</option>
+          <option value="kdtree">KD-Tree (Spatial Partition)</option>
+          <option value="bruteforce">Brute Force (Exact)</option>
+        </select>
+        <button onclick="runSearch()">Search Vectors</button>
+        <button onclick="runBench()">Benchmark All 3 Indexes</button>
+        <pre id="searchOut">No query run yet.</pre>
+      </div>
+
+      <div class="card">
+        <h2>3. Local RAG Question Answering (Ollama)</h2>
+        <input id="ragQuestion" placeholder="Ask a question grounded in indexed documents..." />
+        <button onclick="runRAG()">Ask Local RAG</button>
+        <pre id="ragOut">Awaiting question...</pre>
+      </div>
+
+      <div class="card">
+        <h2>4. 2D PCA Embedding Visualization</h2>
+        <button onclick="drawPCA()">Refresh PCA Projection</button>
+        <canvas id="pcaCanvas" width="460" height="260"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function indexDoc() {
+      const res = await fetch('/rag/index', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({doc_id: docId.value || 'doc', content: docText.value})
+      });
+      insertOut.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runSearch() {
+      const res = await fetch('/search', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query: queryText.value, top_k: 5, index_type: indexType.value})
+      });
+      searchOut.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runBench() {
+      const res = await fetch('/benchmark', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query: queryText.value || 'vector search', top_k: 5})
+      });
+      searchOut.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runRAG() {
+      const res = await fetch('/rag/query', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({question: ragQuestion.value, top_k: 4, index_type: indexType.value})
+      });
+      ragOut.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function drawPCA() {
+      const res = await fetch('/visualize/pca');
+      const data = await res.json();
+      const ctx = pcaCanvas.getContext('2d');
+      ctx.clearRect(0, 0, pcaCanvas.width, pcaCanvas.height);
+      const pts = data.points || [];
+      if (!pts.length) return;
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs) + 1e-6;
+      const minY = Math.min(...ys), maxY = Math.max(...ys) + 1e-6;
+      pts.forEach(p => {
+        const px = 30 + ((p.x - minX) / (maxX - minX)) * (pcaCanvas.width - 60);
+        const py = 30 + ((p.y - minY) / (maxY - minY)) * (pcaCanvas.height - 60);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '11px sans-serif';
+        ctx.fillText(p.id, px + 8, py + 3);
+      });
+    }
+  </script>
+</body>
+</html>
