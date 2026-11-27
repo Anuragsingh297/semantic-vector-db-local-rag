@@ -1,0 +1,10 @@
+{
+  "dataset_size": 2500,
+  "dimensions": 32,
+  "top_k": 10,
+  "results": [
+    {"index": "Brute Force", "build_ms": 0.271459, "avg_query_ms": 0.0248592, "qps": 40226.6, "recall_at_10": 1.0},
+    {"index": "KD-Tree", "build_ms": 0.999, "avg_query_ms": 0.016465, "qps": 60734.9, "recall_at_10": 1},
+    {"index": "HNSW", "build_ms": 156.472, "avg_query_ms": 0.0347675, "qps": 28762.5, "recall_at_10": 0.938}
+  ]
+}
